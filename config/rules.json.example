@@ -1,0 +1,29 @@
+{
+  "browsers": {
+    "chrome": "/usr/bin/google-chrome-stable",
+    "firefox": "/usr/bin/firefox",
+    "brave": "/usr/bin/brave"
+  },
+  "rules": [
+    {
+      "patterns": ["*personal.atlassian.net*"],
+      "browser": "chrome",
+      "profile": "personal"
+    },
+    {
+      "patterns": ["*work.atlassian.net*"],
+      "browser": "chrome",
+      "profile": "work"
+    },
+    {
+        "patterns": ["*youtube"],
+        "browser": "brave",
+        "incognito": true,
+        "new_window": true
+    }
+    {
+      "patterns": ["*"],
+      "browser": "firefox"
+    }
+  ]
+}

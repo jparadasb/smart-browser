@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+
+CONFIG="$HOME/.config/smart-browser/rules.json"
+URL="$1"
+
+if ! command -v jq >/dev/null; then
+  echo "❌ 'jq' is required. Install it with: sudo pacman -S jq"
+  exit 1
+fi
+
+if [[ ! -f "$CONFIG" ]]; then
+  echo "❌ Config file not found at $CONFIG"
+  exit 1
+fi
+
+get_browser_cmd() {
+  local browser="$1"
+  jq -r --arg b "$browser" '.browsers[$b] // empty' "$CONFIG"
+}
+
+BROWSER_CMD=""
+RULES=$(jq -c '.rules[]' "$CONFIG")
+
+for rule in $RULES; do
+  BROWSER=$(jq -r '.browser' <<< "$rule")
+  PROFILE=$(jq -r '.profile // empty' <<< "$rule")
+  INCOGNITO=$(jq -r '.incognito // false' <<< "$rule")
+  PATTERNS=$(jq -r '.patterns[]' <<< "$rule")
+  CMD=$(get_browser_cmd "$BROWSER")
+
+  if [[ -z "$CMD" ]]; then
+    echo "⚠️ Browser path for '$BROWSER' not defined in config. Skipping."
+    continue
+  fi
+
+  for PATTERN in $PATTERNS; do
+    REGEX="^${PATTERN//\*/.*}$"
+    if [[ "$URL" =~ $REGEX ]]; then
+      INCOGNITO_FLAG=""
+      case "$BROWSER" in
+        firefox)
+          if [[ "$INCOGNITO" == "true" ]]; then
+            INCOGNITO_FLAG="--private-window"
+          fi
+          if [[ -n "$PROFILE" ]]; then
+            FIREFOX_PROFILES="$HOME/.mozilla/firefox"
+            if [[ -f "$FIREFOX_PROFILES/profiles.ini" && $(grep "\[$PROFILE\]" "$FIREFOX_PROFILES/profiles.ini") ]]; then
+              BROWSER_CMD="$CMD -P \"$PROFILE\" --no-remote $INCOGNITO_FLAG \"$URL\""
+            else
+              BROWSER_CMD="$CMD $INCOGNITO_FLAG \"$URL\""
+            fi
+          else
+            BROWSER_CMD="$CMD $INCOGNITO_FLAG \"$URL\""
+          fi
+          ;;
+        chrome|brave)
+          if [[ "$INCOGNITO" == "true" ]]; then
+            INCOGNITO_FLAG="--incognito"
+          fi
+          if [[ -n "$PROFILE" ]]; then
+            BROWSER_CMD="$CMD --profile-directory=\"$PROFILE\" $INCOGNITO_FLAG \"$URL\""
+          else
+            BROWSER_CMD="$CMD $INCOGNITO_FLAG \"$URL\""
+          fi
+          ;;
+        *)
+          BROWSER_CMD="$CMD \"$URL\""
+          ;;
+      esac
+      break 2
+    fi
+  done
+done
+
+if [[ -z "$BROWSER_CMD" ]]; then
+  echo "ℹ️ No matching rule found. Using system default browser."
+  if command -v xdg-open >/dev/null; then
+    BROWSER_CMD="xdg-open \"$URL\""
+  else
+    echo "❌ 'xdg-open' is required to open default browser."
+    exit 1
+  fi
+fi
+
+eval $BROWSER_CMD
