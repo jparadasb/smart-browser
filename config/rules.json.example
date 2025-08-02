@@ -1,4 +1,6 @@
 {
+  "default_browser": "brave",
+  "default_profile": "Default",
   "browsers": {
     "chrome": "/usr/bin/google-chrome-stable",
     "firefox": "/usr/bin/firefox",
@@ -20,10 +22,6 @@
         "browser": "brave",
         "incognito": true,
         "new_window": true
-    }
-    {
-      "patterns": ["*"],
-      "browser": "firefox"
     }
   ]
 }

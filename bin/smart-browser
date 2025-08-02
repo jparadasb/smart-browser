@@ -10,7 +10,6 @@ fi
 
 if [[ ! -f "$CONFIG" ]]; then
   echo "❌ Config file not found at $CONFIG"
-  exit 1
 fi
 
 get_browser_cmd() {
@@ -19,9 +18,9 @@ get_browser_cmd() {
 }
 
 BROWSER_CMD=""
-RULES=$(jq -c '.rules[]' "$CONFIG")
+readarray -t RULES < <(jq -c '.rules[]' "$CONFIG")
 
-for rule in $RULES; do
+for rule in "${RULES[@]}"; do
   BROWSER=$(jq -r '.browser' <<< "$rule")
   PROFILE=$(jq -r '.profile // empty' <<< "$rule")
   INCOGNITO=$(jq -r '.incognito // false' <<< "$rule")
@@ -73,13 +72,38 @@ for rule in $RULES; do
 done
 
 if [[ -z "$BROWSER_CMD" ]]; then
-  echo "ℹ️ No matching rule found. Using system default browser."
-  if command -v xdg-open >/dev/null; then
-    BROWSER_CMD="xdg-open \"$URL\""
-  else
-    echo "❌ 'xdg-open' is required to open default browser."
+  echo "ℹ️ No matching rule found. Using default browser from config."
+
+  DEFAULT_BROWSER=$(jq -r '.default_browser // empty' "$CONFIG")
+  DEFAULT_PROFILE=$(jq -r '.default_profile // empty' "$CONFIG")
+
+  CMD=$(get_browser_cmd "$DEFAULT_BROWSER")
+
+  if [[ -z "$CMD" ]]; then
+    echo "❌ Default browser '$DEFAULT_BROWSER' not defined or not found."
     exit 1
   fi
+
+  case "$DEFAULT_BROWSER" in
+    firefox)
+      FIREFOX_PROFILES="$HOME/.mozilla/firefox"
+      if [[ -n "$DEFAULT_PROFILE" ]] && [[ -f "$FIREFOX_PROFILES/profiles.ini" ]] && grep -q "\[$DEFAULT_PROFILE\]" "$FIREFOX_PROFILES/profiles.ini"; then
+        BROWSER_CMD="$CMD -P \"$DEFAULT_PROFILE\" --no-remote \"$URL\""
+      else
+        BROWSER_CMD="$CMD \"$URL\""
+      fi
+      ;;
+    chrome|brave)
+      if [[ -n "$DEFAULT_PROFILE" ]]; then
+        BROWSER_CMD="$CMD --profile-directory=\"$DEFAULT_PROFILE\" \"$URL\""
+      else
+        BROWSER_CMD="$CMD \"$URL\""
+      fi
+      ;;
+    *)
+      BROWSER_CMD="$CMD \"$URL\""
+      ;;
+  esac
 fi
 
 eval $BROWSER_CMD
