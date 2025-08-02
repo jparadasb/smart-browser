@@ -29,7 +29,7 @@ cd smart-browser-launcher
 ./install.sh
 ```
 
-> `rules.json.example` will be copied to `~/.config/smart-browser/rules.json`. A `.desktop` entry will also be created and registered as the default handler for http/https links.
+> `rules.json.example` will be copied to `~/.config/smart-browser/rules.json`. A `.desktop` entry will also be created.
 
 ---
 
